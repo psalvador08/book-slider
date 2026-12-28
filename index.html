@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Book Slider</title>
+  <meta name="description" content="An interactive digital book with realistic 3D page turns.">
+  <meta name="theme-color" content="#efe8dc">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/script.js" defer></script>
+</head>
+<body>
+  <main class="viewer">
+    <!-- The book. Each .leaf is one sheet of paper with a front and a back, in reading order:
+         turning a leaf shows its back on the left and the next leaf's front on the right.
+         Page images: set background-image on a page, for example
+         style="background-image: url('assets/images/page-2.jpg')". Add class="... is-spread" to the two
+         facing pages that share one two-page image (left page shows its left half, right page its right half).
+         The labels (<p>) are placeholders: replace or remove them. -->
+    <section class="stage" aria-label="Book">
+      <div class="book" data-book aria-roledescription="book">
+        <div class="stack stack--left" aria-hidden="true"></div>
+        <div class="stack stack--right" aria-hidden="true"></div>
+
+        <div class="leaf">
+          <figure class="page page--front cover" id="cover">
+            <div class="cover__inner">
+              <span class="cover__ornament" aria-hidden="true"></span>
+              <h1 class="cover__title">Book Slider</h1>
+              <p class="cover__text">
+                Lorem ipsum dolor sit amet, consectetur adipisicing elit.
+                Adipisci, modi.
+              </p>
+              <span class="cover__ornament" aria-hidden="true"></span>
+            </div>
+          </figure>
+          <figure class="page page--back" style="background-image: url()">
+            <p>Page 1</p>
+          </figure>
+        </div>
+
+        <div class="leaf">
+          <figure class="page page--front" style="background-image: url()">
+            <p>Page 2</p>
+          </figure>
+          <figure class="page page--back" style="background-image: url()">
+            <p>Page 3</p>
+          </figure>
+        </div>
+
+        <div class="leaf">
+          <figure class="page page--front" style="background-image: url()">
+            <p>Page 4</p>
+          </figure>
+          <figure class="page page--back" style="background-image: url()">
+            <p>Page 5</p>
+          </figure>
+        </div>
+
+        <div class="leaf">
+          <figure class="page page--front" style="background-image: url()">
+            <p>Page 6</p>
+          </figure>
+          <figure class="page page--back cover cover--back" id="back-cover">
+            <div class="cover__inner">
+              <span class="cover__ornament" aria-hidden="true"></span>
+              <p class="cover__label">Back Cover</p>
+              <span class="cover__ornament" aria-hidden="true"></span>
+            </div>
+          </figure>
+        </div>
+
+        <!-- shadows the turning page casts on the pages beneath it -->
+        <div class="cast cast--left" aria-hidden="true"></div>
+        <div class="cast cast--right" aria-hidden="true"></div>
+
+        <!-- Click areas: the left page goes back, the right page goes forward -->
+        <button class="zone zone--prev" type="button" data-prev aria-label="Previous page"></button>
+        <button class="zone zone--next" type="button" data-next aria-label="Next page"></button>
+      </div>
+    </section>
+
+    <nav class="controls" aria-label="Page navigation">
+      <button class="control" type="button" data-prev aria-label="Previous page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+      </button>
+      <p class="status">
+        <span class="status__label" data-label aria-live="polite">Cover</span>
+        <span class="status__count" data-count>1 / 5</span>
+      </p>
+      <button class="control" type="button" data-next aria-label="Next page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg>
+      </button>
+      <!-- <button class="control control--sound" type="button" data-sound aria-pressed="true" aria-label="Page-turn sound">
+        <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+        <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg>
+      </button> -->
+    </nav>
+    <p class="hint" data-hint>Click the cover to open the book</p>
+  </main>
+
+  <!-- <audio data-turn-sound src="assets/sounds/page-turn.mp3" preload="auto"></audio> -->
+</body>
+</html>

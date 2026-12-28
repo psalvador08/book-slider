@@ -1,0 +1,495 @@
+/* Book Slider
+   1 fonts   2 theme   3 page and layout   4 the book   5 pages and covers   6 click areas
+   7 controls   8 one-page layout (narrow portrait screens)   9 short screens   10 reduced motion */
+
+/* ---------- 1. Fonts (self-hosted, SIL Open Font License; see assets/fonts) ---------- */
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("../assets/fonts/cormorant-garamond-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("../assets/fonts/cormorant-garamond-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("../assets/fonts/cormorant-garamond-latin-500-italic.woff2") format("woff2");
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Jost";
+  src: url("../assets/fonts/jost-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Jost";
+  src: url("../assets/fonts/jost-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ---------- 2. Theme ---------- */
+:root {
+  --backdrop: #efe8dc;
+  --backdrop-light: #f8f4ec;
+  --backdrop-dark: #e2d7c4;
+  --paper: #fbf7ef;
+  --paper-edge: #e4d9c5;
+  --ink: #2b2926;          /* charcoal */
+  --ink-soft: #6b645a;
+  --ink-faint: #8a8276;
+  --cover: #2e2c29;
+  --cover-deep: #232120;
+  --gold: #b0905b;          /* muted gold */
+  --gold-light: #e6d6b2;
+  --focus: #9a7634;
+
+  --display: "Cormorant Garamond", "Iowan Old Style", Georgia, serif;
+  --ui: "Jost", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+
+  --ratio: 1.6;             /* page height / page width, as in the original (250 x 400) */
+  --radius: 0.35em;         /* outer page corners */
+  --turn-ms: 820ms;         /* set again by script.js; used for the book's re-centring */
+  --ease-turn: cubic-bezier(0.45, 0.05, 0.25, 1);
+}
+
+/* ---------- 3. Page and layout ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  height: 100%;
+  overflow-x: hidden;  /* the turning page may swing past the screen edge on phones */
+  -webkit-text-size-adjust: 100%;
+}
+@supports (overflow: clip) {
+  html { overflow-x: clip; }
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  color: var(--ink);
+  font: 400 1rem/1.5 var(--ui);
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 42%, var(--backdrop-light), transparent 72%),
+    radial-gradient(ellipse 120% 100% at 50% 50%, var(--backdrop) 55%, var(--backdrop-dark));
+  background-color: var(--backdrop);
+  -webkit-font-smoothing: antialiased;
+}
+
+.viewer {
+  height: 100vh;
+  height: 100svh;
+  min-height: 18rem;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  padding: max(0.5rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
+           max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  /* A closed book is shifted sideways to centre it, and a turning page can swing past the edge on phones:
+     neither may make the page scroll sideways. */
+  overflow-x: hidden;
+}
+@supports (overflow: clip) {
+  .viewer { overflow-x: clip; }
+}
+
+/* The stage is the space the book may use. The book is sized from it with container units, so it always
+   fits both its width and its height and keeps the original page proportions. */
+.stage {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+
+/* ---------- 4. The book ---------- */
+.book {
+  --gap: clamp(0.75rem, 4cqmin, 3rem);
+  --page-w: min(calc((100cqw - 2 * var(--gap)) / 2), calc((100cqh - 2 * var(--gap)) / var(--ratio)), 38rem);
+  --page-h: calc(var(--page-w) * var(--ratio));
+  --leaf-t: max(1px, calc(var(--page-w) * 0.005));  /* thickness of one sheet at the page edges */
+  --shift: 0;                                        /* -1: closed on the front cover, 1: closed on the back */
+  position: relative;
+  width: calc(var(--page-w) * 2);
+  height: var(--page-h);
+  font-size: max(8.5px, calc(var(--page-w) * 0.05));
+  perspective: calc(var(--page-w) * 7);
+  /* a closed book is centred on screen: shift it by half a page */
+  transform: translateX(calc(var(--shift) * var(--page-w) / 2));
+  transition: transform var(--turn-ms) var(--ease-turn);
+  touch-action: pan-y;          /* horizontal swipes turn pages; vertical scrolling still works */
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* A leaf is one sheet: front on the right-hand side, back facing the other way. It turns on its left edge
+   (the spine). script.js sets its angle and stacking order. */
+.leaf {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 50%;
+  height: 100%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  will-change: transform;
+}
+
+/* The block of pages under the top sheet on each side: page edges and the book's shadow */
+.stack {
+  --count: 0;
+  --edge: calc(var(--count) * var(--leaf-t));
+  position: absolute;
+  top: 0;
+  width: calc(var(--page-w) + var(--edge));
+  height: calc(100% + var(--edge) * 0.4);
+  opacity: 1;
+  pointer-events: none;
+  box-shadow:
+    0 1.6em 2.6em -1.1em rgba(52, 38, 18, 0.42),
+    0 0.35em 0.9em rgba(52, 38, 18, 0.12);
+  transition: opacity 0.3s ease;
+}
+.stack--right {
+  left: 50%;
+  border-radius: 0 calc(var(--radius) * 1.2) calc(var(--radius) * 1.2) 0;
+  background:
+    linear-gradient(to right, var(--paper) var(--page-w), transparent var(--page-w)),
+    repeating-linear-gradient(to right, var(--paper-edge) 0 1px, var(--paper) 1px 2.2px);
+}
+.stack--left {
+  right: 50%;
+  border-radius: calc(var(--radius) * 1.2) 0 0 calc(var(--radius) * 1.2);
+  background:
+    linear-gradient(to left, var(--paper) var(--page-w), transparent var(--page-w)),
+    repeating-linear-gradient(to left, var(--paper-edge) 0 1px, var(--paper) 1px 2.2px);
+}
+.stack.is-empty { opacity: 0; }
+
+/* The shadow a turning page throws on the page beneath it (reach and strength set by script.js;
+   both are compositor-only changes, so the pages are not repainted while a sheet turns) */
+.cast {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 50%;
+  opacity: 0;
+  z-index: 50;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.cast--right {
+  left: 50%;
+  transform-origin: left center;
+  background: linear-gradient(to right, rgba(40, 28, 12, 0.55), rgba(40, 28, 12, 0.18) 70%, transparent);
+}
+.cast--left {
+  right: 50%;
+  transform-origin: right center;
+  background: linear-gradient(to left, rgba(40, 28, 12, 0.55), rgba(40, 28, 12, 0.18) 70%, transparent);
+}
+
+/* ---------- 5. Pages and covers ---------- */
+.page {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background-color: var(--paper);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.page--front { border-radius: 0 var(--radius) var(--radius) 0; }
+.page--back {
+  border-radius: var(--radius) 0 0 var(--radius);
+  transform: rotateY(180deg);
+}
+
+/* A two-page image shared by facing pages (the original's behaviour): each page shows its half */
+.page.is-spread { background-size: 200% 100%; }
+.page--back.is-spread { background-position: left center; }
+.page--front.is-spread { background-position: right center; }
+
+/* Paper: a soft shadow along the spine, and (on placeholder pages) a fine grain.
+   'style*="url()"' matches the empty image placeholders; once an image is set, it shows without the grain. */
+.page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.page--front::before {
+  background: linear-gradient(to right, rgba(70, 50, 22, 0.2), rgba(70, 50, 22, 0.06) 4%, transparent 11%);
+}
+.page--back::before {
+  background: linear-gradient(to left, rgba(70, 50, 22, 0.2), rgba(70, 50, 22, 0.06) 4%, transparent 11%);
+}
+.page[style*="url()"]::before {
+  background-image:
+    var(--gutter),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .22 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.page--front[style*="url()"]::before { --gutter: linear-gradient(to right, rgba(70, 50, 22, 0.2), rgba(70, 50, 22, 0.06) 4%, transparent 11%); }
+.page--back[style*="url()"]::before { --gutter: linear-gradient(to left, rgba(70, 50, 22, 0.2), rgba(70, 50, 22, 0.06) 4%, transparent 11%); }
+
+/* Shading while a page turns (script.js sets --shade on the leaf, from 0 to about 0.5) */
+.page::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--shade, 0);
+  pointer-events: none;
+  will-change: opacity;
+  background: linear-gradient(to right, rgba(36, 26, 12, 0.5), rgba(36, 26, 12, 0.22) 55%, rgba(36, 26, 12, 0.32));
+}
+.page--back::after {
+  background: linear-gradient(to left, rgba(36, 26, 12, 0.5), rgba(36, 26, 12, 0.22) 55%, rgba(36, 26, 12, 0.32));
+}
+
+/* Placeholder page label, e.g. "Page 3" */
+.page > p {
+  position: relative;
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 0.6em;
+  font: italic 500 1.5em/1.1 var(--display);
+  color: var(--ink-soft);
+  letter-spacing: 0.01em;
+}
+.page > p::before,
+.page > p::after,
+.cover__ornament {
+  content: "";
+  display: block;
+  width: 2.6em;
+  height: 0.5em;
+  background:
+    linear-gradient(var(--orn, rgba(176, 144, 91, 0.75)), var(--orn, rgba(176, 144, 91, 0.75))) left center / 38% 1px no-repeat,
+    linear-gradient(var(--orn, rgba(176, 144, 91, 0.75)), var(--orn, rgba(176, 144, 91, 0.75))) right center / 38% 1px no-repeat,
+    linear-gradient(45deg, transparent 38%, var(--orn, rgba(176, 144, 91, 0.75)) 38% 62%, transparent 62%) center / 0.42em 0.42em no-repeat;
+}
+.page > p::before,
+.page > p::after { width: 3.4em; font-size: 0.55em; }
+
+/* Covers: charcoal cloth with a gold frame */
+.cover {
+  color: var(--gold-light);
+  background-color: var(--cover);
+  background-image:
+    radial-gradient(ellipse 90% 70% at 55% 38%, rgba(255, 244, 220, 0.07), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.07) 0 1px, transparent 1px 3px);
+}
+.cover.page--front::before { /* hinge groove along the spine */
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.1) 2.5%, rgba(255, 255, 255, 0.05) 4.6%,
+              rgba(0, 0, 0, 0.32) 5.4%, transparent 7.5%);
+}
+.cover.page--back::before {
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.1) 2.5%, rgba(255, 255, 255, 0.05) 4.6%,
+              rgba(0, 0, 0, 0.32) 5.4%, transparent 7.5%);
+}
+.cover__inner {
+  --orn: var(--gold);
+  position: absolute;
+  inset: 8% 9% 8% 12%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1em;
+  padding: 1.4em 1.2em;
+  text-align: center;
+  border: 1px solid rgba(176, 144, 91, 0.8);
+  outline: 1px solid rgba(176, 144, 91, 0.35);
+  outline-offset: 0.35em;
+}
+.cover--back .cover__inner { inset: 8% 12% 8% 9%; }  /* the spine is on the right of the back cover */
+.cover--back.page--front .cover__inner { inset: 8% 9% 8% 12%; }  /* one-page layout: spine on the left */
+.cover__title {
+  margin: 0;
+  font: 600 2.5em/1 var(--display);
+  letter-spacing: 0.01em;
+  color: var(--gold-light);
+  text-wrap: balance;
+}
+.cover__text {
+  margin: 0;
+  max-width: 15em;
+  font: italic 500 0.95em/1.35 var(--display);
+  color: rgba(236, 226, 206, 0.78);
+  text-wrap: pretty;
+}
+.cover__label {
+  margin: 0;
+  font: 500 0.62em/1.2 var(--ui);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+  padding-left: 0.32em; /* balances the letter spacing */
+}
+.cover__ornament { width: 3em; }
+
+/* The blank back of a sheet in the one-page layout */
+.page--blank { background-color: #f6f1e6; }
+
+/* ---------- 6. Click areas over the pages ---------- */
+.zone {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  z-index: 200;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+.zone--prev { left: 0; }
+.zone--next { right: 0; }
+.zone:disabled { cursor: default; pointer-events: none; }
+.zone:focus { outline: none; }
+.zone:focus-visible { outline: 2px solid var(--focus); outline-offset: -0.45em; }
+
+/* a small arrow at the outer edge shows which way the page will turn */
+.zone::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 1.4em;
+  height: 1.4em;
+  margin-top: -0.7em;
+  border-radius: 50%;
+  background-color: rgba(43, 41, 38, 0.55);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.5 5.5 16 12l-6.5 6.5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 70% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.5 5.5 16 12l-6.5 6.5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 70% no-repeat;
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.zone--next::after { right: 0.5em; }
+.zone--prev::after { left: 0.5em; transform: scaleX(-1); }
+.zone.on-cover::after { background-color: var(--gold-light); }
+@media (hover: hover) {
+  .zone:hover::after { opacity: 0.8; }
+  .zone--next:hover::after { transform: translateX(0.15em); }
+  .zone--prev:hover::after { transform: scaleX(-1) translateX(0.15em); }
+}
+.zone:focus-visible::after { opacity: 0.8; }
+
+/* ---------- 7. Controls ---------- */
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.4rem, 2vw, 1rem);
+  padding-top: 0.25rem;
+}
+.control {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(43, 41, 38, 0.14);
+  border-radius: 50%;
+  background: rgba(251, 247, 239, 0.55);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, transform 0.2s ease;
+}
+.control svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (hover: hover) {
+  .control:hover:not(:disabled) { background: var(--paper); border-color: rgba(176, 144, 91, 0.7); }
+}
+.control:active:not(:disabled) { transform: scale(0.94); }
+.control:focus { outline: none; }
+.control:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.control:disabled { opacity: 0.28; cursor: default; }
+.control--sound { margin-left: clamp(0.25rem, 2vw, 1rem); width: 2.5rem; height: 2.5rem; border-color: transparent; background: none; color: var(--ink-soft); }
+.control--sound .icon-off { display: none; }
+.control--sound[aria-pressed="false"] .icon-on { display: none; }
+.control--sound[aria-pressed="false"] .icon-off { display: block; }
+
+.status {
+  margin: 0;
+  min-width: 9.5rem;
+  display: grid;
+  justify-items: center;
+  line-height: 1.15;
+  text-align: center;
+}
+.status__label { font: italic 500 1.2rem/1.2 var(--display); color: var(--ink); }
+.status__count { font: 500 0.68rem/1.4 var(--ui); letter-spacing: 0.18em; color: var(--ink-faint); }
+
+.hint {
+  margin: 0.35rem 0 0;
+  min-height: 1.2em;
+  text-align: center;
+  font: 400 0.78rem/1.2 var(--ui);
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+  transition: opacity 0.6s ease;
+}
+.hint.is-done { opacity: 0; }
+
+/* ---------- 8. One page at a time on narrow portrait screens ---------- */
+/* script.js uses the same media query to switch the book's structure */
+@media (max-width: 767px) and (orientation: portrait) {
+  .book {
+    --gap: clamp(0.5rem, 3cqmin, 1.25rem);
+    --page-w: min(calc(100cqw - 2 * var(--gap)), calc((100cqh - 2 * var(--gap)) / var(--ratio)), 30rem);
+    width: var(--page-w);
+    transform: none;
+  }
+  .book .leaf { left: 0; width: 100%; }
+  .stack--left, .cast--left { display: none; }
+  .stack--right, .cast--right { left: 0; }
+  .cast--right { width: 100%; }
+  .zone--prev { width: 34%; }
+  .zone--next { width: 66%; }
+  .leaf.is-gone { visibility: hidden; }  /* sheets already turned leave the screen to the left */
+}
+
+/* ---------- 9. Short screens (landscape phones) ---------- */
+@media (max-height: 480px) {
+  .viewer { padding-top: max(0.25rem, env(safe-area-inset-top)); padding-bottom: max(0.35rem, env(safe-area-inset-bottom)); }
+  .controls { padding-top: 0; }
+  .control { width: 2.5rem; height: 2.5rem; }
+  .status__label { font-size: 1.05rem; }
+  .hint { display: none; }
+}
+
+/* ---------- 10. Reduced motion: pages change without the 3D turn ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .book, .stack, .hint, .zone::after, .control { transition: none; }
+}
